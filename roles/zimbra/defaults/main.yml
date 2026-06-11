@@ -1,0 +1,7 @@
+---
+zimbra_hostname_prefix: "mail"
+zimbra_timezone: "Europe/Riga"
+zimbra_tarball_url: "https://s3.senta.ru/ptshare/zimbra10.tgz"
+zimbra_install_dir: "/tmp/zcs"
+zimbra_extra_mynetworks: ""
+zimbra_max_message_size: 52428800   # 50 MB

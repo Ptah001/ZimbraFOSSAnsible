@@ -1,0 +1,22 @@
+---
+- name: Write Zimbra config file (zconfig)
+  ansible.builtin.template:
+    src: zconfig.j2
+    dest: "{{ zimbra_install_dir }}/zconfig"
+    mode: "0600"
+
+- name: Run Zimbra configurator (zmsetup.pl)
+  ansible.builtin.shell:
+    cmd: "/opt/zimbra/libexec/zmsetup.pl -c {{ zimbra_install_dir }}/zconfig"
+  register: zimbra_config_result
+  changed_when: true
+  failed_when: zimbra_config_result.rc != 0
+  async: 1800
+  poll: 30
+  environment:
+    HOSTNAME: "{{ zimbra_fqdn }}"
+
+- name: Show configurator output (last 30 lines)
+  ansible.builtin.debug:
+    msg: "{{ zimbra_config_result.stdout_lines[-30:] }}"
+  when: zimbra_config_result.stdout_lines is defined

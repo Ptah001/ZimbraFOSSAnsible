@@ -1,0 +1,46 @@
+---
+# async + become_user записывает job-файл в домашнюю директорию zimbra-юзера.
+# Используем su -c чтобы избежать проблем с правами на /opt/zimbra/.ansible_async.
+
+- name: Disable modern web client (not in FOSS)
+  ansible.builtin.shell:
+    cmd: su - zimbra -c '/opt/zimbra/bin/zmprov mcf zimbraModernWebClientDisabled TRUE'
+  changed_when: true
+
+- name: Enforce advanced client (classic UI)
+  ansible.builtin.shell:
+    cmd: su - zimbra -c '/opt/zimbra/bin/zmprov mc default zimbraPrefAdvancedClientEnforceMinDisplay TRUE'
+  changed_when: true
+
+- name: Set max message size (MTA, upload, content)
+  ansible.builtin.shell:
+    cmd: |
+      su - zimbra -c '/opt/zimbra/bin/zmprov mcf zimbraMtaMaxMessageSize {{ zimbra_max_message_size }}'
+      su - zimbra -c '/opt/zimbra/bin/zmprov mcf zimbraFileUploadMaxSize {{ zimbra_max_message_size }}'
+      su - zimbra -c '/opt/zimbra/bin/zmprov mcf zimbraMailContentMaxSize {{ zimbra_max_message_size }}'
+  changed_when: true
+
+- name: Bypass spam check for locally originating mail
+  ansible.builtin.shell:
+    cmd: |
+      su - zimbra -c '/opt/zimbra/bin/zmprov ms $(zmhostname) zimbraAmavisOriginatingBypassSA TRUE'
+      su - zimbra -c '/opt/zimbra/bin/zmamavisdctl restart'
+  changed_when: true
+
+- name: Restart Zimbra services
+  ansible.builtin.shell:
+    cmd: su - zimbra -c '/opt/zimbra/bin/zmcontrol restart'
+  changed_when: true
+  timeout: 300
+
+- name: Verify Zimbra is running
+  ansible.builtin.shell:
+    cmd: su - zimbra -c '/opt/zimbra/bin/zmcontrol status'
+  register: zimbra_status
+  changed_when: false
+  failed_when: "'Running' not in zimbra_status.stdout"
+
+- name: Clean up installer files
+  ansible.builtin.file:
+    path: "{{ zimbra_install_dir }}"
+    state: absent

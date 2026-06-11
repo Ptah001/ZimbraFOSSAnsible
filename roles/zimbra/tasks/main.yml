@@ -1,0 +1,34 @@
+---
+- name: Set derived facts
+  ansible.builtin.set_fact:
+    zimbra_fqdn: "{{ zimbra_hostname_prefix }}.{{ zimbra_domain }}"
+    zimbra_mailboxd_memory: >-
+      {{ [((ansible_memtotal_mb * 0.25) | int), 512] | max }}
+    zimbra_system_memory: >-
+      {{ (ansible_memtotal_mb / 1024) | round(1) }}
+    zimbra_mynet: >-
+      {{ ansible_default_ipv4.network }}/{{ ansible_default_ipv4.prefix }}
+
+- name: Run preflight checks
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Install prerequisites
+  ansible.builtin.import_tasks: packages.yml
+
+- name: Flush handlers (применить перезапуск resolved до продолжения)
+  ansible.builtin.meta: flush_handlers
+
+- name: Configure hostname
+  ansible.builtin.import_tasks: hostname.yml
+
+- name: Download and extract Zimbra
+  ansible.builtin.import_tasks: download.yml
+
+- name: Install Zimbra packages
+  ansible.builtin.import_tasks: install.yml
+
+- name: Configure Zimbra
+  ansible.builtin.import_tasks: configure.yml
+
+- name: Post-installation config
+  ansible.builtin.import_tasks: postconfig.yml

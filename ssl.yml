@@ -1,0 +1,99 @@
+---
+- name: Install Let's Encrypt SSL for Zimbra
+  hosts: zimbra
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Validate required variables
+      ansible.builtin.fail:
+        msg: "Необходимо передать zimbra_domain через deploy.sh ssl"
+      when: zimbra_domain is not defined
+
+  tasks:
+    - name: Set zimbra_fqdn
+      ansible.builtin.set_fact:
+        zimbra_fqdn: "{{ zimbra_hostname_prefix | default('mail') }}.{{ zimbra_domain }}"
+
+    - name: Install python3-venv
+      ansible.builtin.apt:
+        name: python3-venv
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install certbot into venv
+      ansible.builtin.pip:
+        name: certbot
+        virtualenv: /opt/certbot
+        virtualenv_command: python3 -m venv
+        state: latest
+
+    - name: Symlink certbot to /usr/local/bin
+      ansible.builtin.file:
+        src: /opt/certbot/bin/certbot
+        dest: /usr/local/bin/certbot
+        state: link
+        force: true
+
+    - name: Clone letsencrypt-zimbra helper
+      ansible.builtin.git:
+        repo: https://github.com/VojtechMyslivec/letsencrypt-zimbra.git
+        dest: /opt/letsencrypt-zimbra
+        version: master
+        force: false
+
+    - name: Write letsencrypt-zimbra config
+      ansible.builtin.copy:
+        dest: /opt/letsencrypt-zimbra/letsencrypt-zimbra.cfg
+        content: |
+          email="admin@{{ zimbra_domain }}"
+          log_facility="local6"
+          common_names=( "{{ zimbra_fqdn }}" )
+          letsencrypt="/usr/local/bin/certbot"
+          zimbra_dir="/opt/zimbra"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Install sudoers rule (zimbra может вызывать certbot без пароля)
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/zimbra_certbot
+        content: "zimbra ALL=(root) NOPASSWD: /usr/local/bin/certbot\n"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "visudo -cf %s"
+
+    - name: Install cron job for certificate renewal
+      ansible.builtin.copy:
+        src: /opt/letsencrypt-zimbra/configs/cron.conf
+        dest: /etc/cron.d/letsencrypt-zimbra
+        remote_src: true
+        mode: "0644"
+
+    - name: Ensure commercial ssl directory exists with zimbra ownership
+      ansible.builtin.file:
+        path: /opt/zimbra/ssl/zimbra/commercial
+        state: directory
+        owner: zimbra
+        group: zimbra
+        mode: "0750"
+        recurse: true
+
+    - name: Pre-generate RSA key as zimbra user
+      ansible.builtin.shell:
+        cmd: >
+          su - zimbra -c
+          'openssl genrsa -out /opt/zimbra/ssl/zimbra/commercial/commercial.key 4096'
+        creates: /opt/zimbra/ssl/zimbra/commercial/commercial.key
+
+    - name: Run letsencrypt-zimbra (zimbra-команды требуют zimbra-юзера)
+      ansible.builtin.shell:
+        cmd: su - zimbra -c 'bash /opt/letsencrypt-zimbra/letsencrypt-zimbra.sh -v'
+      register: ssl_result
+      changed_when: ssl_result.rc == 0
+
+    - name: Show SSL result
+      ansible.builtin.debug:
+        msg: "{{ ssl_result.stdout_lines }}"

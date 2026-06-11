@@ -1,0 +1,54 @@
+---
+# install.sh -s:
+#   Устанавливает пакеты, НЕ запускает интерактивный конфигуратор.
+#   Все ответы на вопросы установщика подаются через stdin (zkeys файл).
+#
+# Порядок вопросов install.sh в Zimbra 10.1.6:
+#   1.    Согласие с лицензией
+#   2.    Использовать репозиторий Zimbra
+#   -- репозиторий настраивается автоматически, промпта нет --
+#   3.    zimbra-ldap       Y
+#   4.    zimbra-logger     Y
+#   5.    zimbra-mta        Y
+#   6.    zimbra-dnscache   N  ← намеренно отключаем
+#   7.    zimbra-snmp       Y
+#   8.    zimbra-store      Y
+#   9.    zimbra-apache     Y
+#   10.   zimbra-spell      Y
+#   11.   zimbra-memcached  Y
+#   12.   zimbra-proxy      Y
+#   13.   Continue?         Y
+
+- name: Write package selection answers (zkeys)
+  ansible.builtin.copy:
+    dest: "{{ zimbra_install_dir }}/zkeys"
+    content: |
+      y
+      y
+      y
+      y
+      y
+      n
+      y
+      y
+      y
+      y
+      y
+      y
+      y
+    mode: "0644"
+
+- name: Run Zimbra installer (installs packages only)
+  ansible.builtin.shell:
+    cmd: "./install.sh -s < {{ zimbra_install_dir }}/zkeys"
+    chdir: "{{ zimbra_zcs_dir }}"
+  register: zimbra_install_result
+  changed_when: true
+  failed_when: zimbra_install_result.rc != 0
+  async: 1800
+  poll: 30
+
+- name: Show installer output
+  ansible.builtin.debug:
+    var: zimbra_install_result.stdout_lines
+  when: zimbra_install_result.stdout_lines is defined

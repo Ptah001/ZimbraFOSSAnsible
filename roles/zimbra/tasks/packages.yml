@@ -1,0 +1,50 @@
+---
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install Zimbra prerequisites
+  ansible.builtin.apt:
+    name:
+      - wget
+      - curl
+      - git
+      - unzip
+      - sudo
+      - net-tools
+      - dnsutils
+      - rsyslog
+      - sysstat
+      - sqlite3
+      - perl
+      - libexpat1
+      - libpcre3
+      - libstdc++6
+      - libgmp-dev
+      - libaio1
+      - netcat-openbsd
+      - lsb-release
+      - pax
+    state: present
+
+- name: Disable systemd-resolved stub listener (конфликтует с Zimbra DNS)
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/resolved.conf
+    regexp: "^#?DNSStubListener="
+    line: "DNSStubListener=no"
+    state: present
+  notify: Restart systemd-resolved
+
+- name: Point resolv.conf to full resolver (не stub)
+  # После отключения stub 127.0.0.53 перестаёт слушать.
+  # /run/systemd/resolve/resolv.conf содержит реальные DNS серверы.
+  ansible.builtin.file:
+    src: /run/systemd/resolve/resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ zimbra_timezone }}"

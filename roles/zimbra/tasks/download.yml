@@ -1,0 +1,38 @@
+---
+- name: Create temp install directory
+  ansible.builtin.file:
+    path: "{{ zimbra_install_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Download Zimbra tarball
+  ansible.builtin.get_url:
+    url: "{{ zimbra_tarball_url }}"
+    dest: "{{ zimbra_install_dir }}/zimbra10.tgz"
+    mode: "0644"
+    timeout: 300
+  register: zimbra_download
+
+- name: Extract Zimbra tarball
+  ansible.builtin.unarchive:
+    src: "{{ zimbra_install_dir }}/zimbra10.tgz"
+    dest: "{{ zimbra_install_dir }}"
+    remote_src: true
+    creates: "{{ zimbra_install_dir }}/zcs"
+
+- name: Find extracted directory
+  ansible.builtin.find:
+    paths: "{{ zimbra_install_dir }}"
+    patterns: "zcs*"
+    file_type: directory
+  register: zcs_dirs
+
+- name: Set zcs directory fact
+  ansible.builtin.set_fact:
+    zimbra_zcs_dir: "{{ (zcs_dirs.files | sort(attribute='path') | last).path }}"
+
+- name: Verify install.sh exists
+  ansible.builtin.stat:
+    path: "{{ zimbra_zcs_dir }}/install.sh"
+  register: install_sh
+  failed_when: not install_sh.stat.exists

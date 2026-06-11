@@ -1,0 +1,29 @@
+---
+- name: Install Zimbra FOSS 10.1.6 on Ubuntu 22.04
+  hosts: zimbra
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Validate required variables
+      ansible.builtin.fail:
+        msg: "Необходимо передать zimbra_domain и zimbra_admin_password через deploy.sh"
+      when: zimbra_domain is not defined or zimbra_admin_password is not defined
+
+  roles:
+    - zimbra
+
+  post_tasks:
+    - name: Print access details
+      ansible.builtin.debug:
+        msg:
+          - "============================================"
+          - "  Zimbra установлена успешно!"
+          - "============================================"
+          - "  Webmail:       https://{{ zimbra_fqdn }}"
+          - "  Admin Console: https://{{ zimbra_fqdn }}:7071"
+          - "  Login:         admin@{{ zimbra_domain }}"
+          - "  Password:      {{ zimbra_admin_password }}"
+          - "============================================"
+          - "  Для SSL: ./deploy.sh ssl {{ zimbra_domain }}"
+          - "============================================"

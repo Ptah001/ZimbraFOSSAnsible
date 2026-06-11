@@ -1,0 +1,46 @@
+---
+- name: Check OS is Ubuntu 22.04
+  ansible.builtin.fail:
+    msg: "Требуется Ubuntu 22.04. Обнаружено: {{ ansible_distribution }} {{ ansible_distribution_version }}"
+  when: >
+    ansible_distribution != 'Ubuntu' or
+    ansible_distribution_version != '22.04'
+
+- name: Check minimum RAM (2GB)
+  ansible.builtin.fail:
+    msg: "Недостаточно RAM: {{ ansible_memtotal_mb }}MB. Минимум 2048MB."
+  when: ansible_memtotal_mb < 2048
+
+- name: Check running as root
+  ansible.builtin.fail:
+    msg: "Playbook должен выполняться с правами root (become: true)"
+  when: ansible_user_id != 'root' and not ansible_become
+
+- name: Check DNS resolution (license.zimbra.com)
+  ansible.builtin.shell:
+    cmd: host license.zimbra.com
+  register: dns_check
+  changed_when: false
+  failed_when: "'not found' in dns_check.stdout or dns_check.rc != 0"
+  timeout: 15
+
+- name: Check that zimbra_domain resolves (MX record optional)
+  ansible.builtin.shell:
+    cmd: host {{ zimbra_domain }}
+  register: domain_dns
+  changed_when: false
+  failed_when: false
+
+- name: Warn if domain has no DNS record
+  ansible.builtin.debug:
+    msg: "ВНИМАНИЕ: {{ zimbra_domain }} не резолвится в DNS. Убедись, что A и MX записи созданы до старта."
+  when: "'not found' in domain_dns.stdout or domain_dns.rc != 0"
+
+- name: Check Zimbra is not already installed
+  ansible.builtin.stat:
+    path: /opt/zimbra/bin/zmcontrol
+  register: zimbra_installed
+
+- name: Skip if Zimbra already installed
+  ansible.builtin.meta: end_host
+  when: zimbra_installed.stat.exists

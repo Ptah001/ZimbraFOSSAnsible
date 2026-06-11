@@ -1,0 +1,28 @@
+---
+- name: Set system hostname
+  ansible.builtin.hostname:
+    name: "{{ zimbra_fqdn }}"
+    use: systemd
+
+- name: Backup existing /etc/hosts
+  ansible.builtin.copy:
+    src: /etc/hosts
+    dest: /etc/hosts.zimbra_backup
+    remote_src: true
+    force: false
+    mode: "0644"
+
+- name: Write /etc/hosts
+  ansible.builtin.copy:
+    dest: /etc/hosts
+    content: |
+      127.0.0.1   localhost.localdomain localhost
+      127.0.1.1   ubuntu
+      {{ ansible_default_ipv4.address }}  {{ zimbra_fqdn }}  {{ zimbra_hostname_prefix }}
+    mode: "0644"
+
+- name: Set /etc/hostname
+  ansible.builtin.copy:
+    dest: /etc/hostname
+    content: "{{ zimbra_fqdn }}\n"
+    mode: "0644"
