@@ -1,5 +1,5 @@
 ---
-- name: Install Zimbra FOSS 10.1.6 on Ubuntu 22.04
+- name: Install Zimbra FOSS 10.x on Ubuntu 22.04
   hosts: zimbra
   become: true
   gather_facts: true

@@ -12,7 +12,7 @@ PASSWORD="${3:-}"
 usage() {
     cat <<EOF
 Использование:
-  $0 install <domain.com> [password]   Установить Zimbra 10.1.6
+  $0 install <domain.com> [password]   Установить Zimbra 10.x
   $0 ssl     <domain.com>              Установить Let's Encrypt SSL
 
 Примеры:

@@ -1,4 +1,11 @@
 ---
+# Всегда начинаем с чистой директории: иначе остатки прошлой версии
+# (старый tgz + распакованная zcs-*) могут подсунуть не тот дистрибутив.
+- name: Wipe temp install directory
+  ansible.builtin.file:
+    path: "{{ zimbra_install_dir }}"
+    state: absent
+
 - name: Create temp install directory
   ansible.builtin.file:
     path: "{{ zimbra_install_dir }}"
@@ -11,6 +18,7 @@
     dest: "{{ zimbra_install_dir }}/zimbra10.tgz"
     mode: "0644"
     timeout: 300
+    force: true
   register: zimbra_download
 
 - name: Extract Zimbra tarball
@@ -18,7 +26,6 @@
     src: "{{ zimbra_install_dir }}/zimbra10.tgz"
     dest: "{{ zimbra_install_dir }}"
     remote_src: true
-    creates: "{{ zimbra_install_dir }}/zcs"
 
 - name: Find extracted directory
   ansible.builtin.find:
@@ -27,9 +34,18 @@
     file_type: directory
   register: zcs_dirs
 
+- name: Fail if no zcs directory found
+  ansible.builtin.fail:
+    msg: "В {{ zimbra_install_dir }} не найдено ни одной zcs-* директории"
+  when: zcs_dirs.files | length == 0
+
 - name: Set zcs directory fact
   ansible.builtin.set_fact:
-    zimbra_zcs_dir: "{{ (zcs_dirs.files | sort(attribute='path') | last).path }}"
+    zimbra_zcs_dir: "{{ zcs_dirs.files[0].path }}"
+
+- name: Show which Zimbra distribution will be installed
+  ansible.builtin.debug:
+    msg: "Ставим: {{ zimbra_zcs_dir | basename }}"
 
 - name: Verify install.sh exists
   ansible.builtin.stat:

@@ -13,7 +13,7 @@ zimbra_hostname_prefix: "mail"
 zimbra_timezone: "Europe/Riga"
 
 # ============================================================
-# Источник дистрибутива Zimbra 10.1.6
+# Источник дистрибутива Zimbra (версию задаёт этот URL)
 # ============================================================
 zimbra_tarball_url: "https://s3.senta.ru/ptshare/zimbra10.tgz"
 zimbra_install_dir: "/tmp/zcs"
