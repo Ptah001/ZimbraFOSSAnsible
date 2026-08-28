@@ -4,7 +4,7 @@
 # Если хочешь запускать прямо на сервере (локально), используй:
 #   localhost ansible_connection=local
 
-185.8.63.59
+CHANGE_ME
 
 [zimbra:vars]
 ansible_python_interpreter=/usr/bin/python3

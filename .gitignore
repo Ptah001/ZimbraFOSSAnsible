@@ -1,2 +1,5 @@
 .ansible_cache/
 *.retry
+
+# Локальное состояние конкретной установки — копируй из inventory.ini.example
+inventory.ini
